@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+// Reusable rules keep the route controllers short and readable.
 const nameField = z.string()
   .trim()
   .min(1)
@@ -11,12 +12,20 @@ const emailField = z.string()
   .max(254)
   .email();
 
+function passwordIsNotTooLong(password) {
+  return Buffer.byteLength(password, "utf8") <= 72;
+}
+
 const passwordField = z.string()
   .min(8)
   .refine(
-    (value) => Buffer.byteLength(value, "utf8") <= 72,
+    passwordIsNotTooLong,
     "Password must be at most 72 UTF-8 bytes."
   );
+
+function hasANameOrPassword(data) {
+  return data.name !== undefined || data.password !== undefined;
+}
 
 export const registrationSchema = z.object({
   name: nameField,
@@ -33,7 +42,9 @@ export const loginSchema = z.object({
 export const updateSchema = z.object({
   name: nameField.optional(),
   password: passwordField.optional(),
-}).strict().refine(
-  (data) => Object.keys(data).length > 0,
-  "Provide a name or password to update."
-);
+})
+  .strict()
+  .refine(
+    hasANameOrPassword,
+    "Provide a name or password to update."
+  );

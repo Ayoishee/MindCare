@@ -1,22 +1,42 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { jwtSecret } from "../config/auth.js";
-import * as userRepository from "../repositories/user.repository.js";
+import {
+  createUser,
+  findUserByEmail,
+  findPublicUserById,
+  updateUser,
+  deleteUser,
+} from "../repositories/user.repository.js";
 import { HttpError } from "../utils/http-error.js";
 
 export async function registerAccount(input) {
+  // Never save the real password. Save only its secure hash.
   const passwordHash = await bcrypt.hash(input.password, 10);
-  return userRepository.createUser({
+
+  const newUser = {
     name: input.name,
     email: input.email,
     passwordHash,
     role: input.role,
-  });
+  };
+
+  return createUser(newUser);
 }
 
 export async function loginAccount(input) {
-  const user = await userRepository.findUserByEmail(input.email);
-  if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+  const user = await findUserByEmail(input.email);
+
+  if (!user) {
+    throw new HttpError(401, "Invalid email or password.");
+  }
+
+  const passwordIsCorrect = await bcrypt.compare(
+    input.password,
+    user.passwordHash
+  );
+
+  if (!passwordIsCorrect) {
     throw new HttpError(401, "Invalid email or password.");
   }
 
@@ -30,20 +50,23 @@ export async function loginAccount(input) {
 }
 
 export function getAccount(id) {
-  return userRepository.findPublicUserById(id);
+  return findPublicUserById(id);
 }
 
 export async function updateAccount(id, input) {
   const changes = {};
+
   if (input.name !== undefined) {
     changes.name = input.name;
   }
+
   if (input.password !== undefined) {
     changes.passwordHash = await bcrypt.hash(input.password, 10);
   }
-  return userRepository.updateUser(id, changes);
+
+  return updateUser(id, changes);
 }
 
 export function deleteAccount(id) {
-  return userRepository.deleteUser(id);
+  return deleteUser(id);
 }

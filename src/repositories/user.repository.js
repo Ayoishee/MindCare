@@ -10,15 +10,23 @@ const publicUserFields = {
 };
 
 export function createUser(data) {
-  return prisma.user.create({ data, select: publicUserFields });
+  return prisma.user.create({
+    data: data,
+    select: publicUserFields,
+  });
 }
 
 export function findUserByEmail(email) {
-  return prisma.user.findUnique({ where: { email } });
+  return prisma.user.findUnique({
+    where: { email: email },
+  });
 }
 
 export function findPublicUserById(id) {
-  return prisma.user.findUnique({ where: { id }, select: publicUserFields });
+  return prisma.user.findUnique({
+    where: { id: id },
+    select: publicUserFields,
+  });
 }
 
 export function findAuthenticatedUserById(id) {
@@ -29,9 +37,15 @@ export function findAuthenticatedUserById(id) {
 }
 
 export function updateUser(id, data) {
-  return prisma.user.update({ where: { id }, data, select: publicUserFields });
+  return prisma.user.update({
+    where: { id: id },
+    data: data,
+    select: publicUserFields,
+  });
 }
 
 export function deleteUser(id) {
-  return prisma.user.delete({ where: { id } });
+  return prisma.user.delete({
+    where: { id: id },
+  });
 }

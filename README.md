@@ -2,6 +2,9 @@
 
 MindCare is a local JSON API for user accounts and a counselor directory. It uses Express, Prisma, SQLite, Vitest, and Supertest.
 
+New to backend development? Read [BEGINNER_CODE_FLOW.md](./BEGINNER_CODE_FLOW.md)
+for a simple request-by-request walkthrough of the folders.
+
 ## Setup
 
 Use Node.js 24 or 26 and npm. In a fresh checkout, run:

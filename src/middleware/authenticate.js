@@ -3,7 +3,8 @@ import { jwtSecret } from "../config/auth.js";
 import { findAuthenticatedUserById } from "../repositories/user.repository.js";
 
 export async function authenticate(req, res, next) {
-  const authorization = req.get("authorization") ?? "";
+  // A protected request must contain: Authorization: Bearer <token>
+  const authorization = req.get("authorization") || "";
   const match = /^Bearer ([^\s]+)$/i.exec(authorization);
 
   if (!match) {
@@ -15,6 +16,7 @@ export async function authenticate(req, res, next) {
   let payload;
 
   try {
+    // jwt.verify checks the signature and the expiration time.
     payload = jwt.verify(match[1], jwtSecret, {
       algorithms: ["HS256"],
     });
@@ -24,10 +26,11 @@ export async function authenticate(req, res, next) {
     });
   }
 
-  if (
-    typeof payload !== "object" ||
-    typeof payload.sub !== "string"
-  ) {
+  const payloadIsInvalid = !payload
+    || typeof payload !== "object"
+    || typeof payload.sub !== "string";
+
+  if (payloadIsInvalid) {
     return res.status(401).json({
       message: "Invalid token.",
     });
@@ -41,6 +44,7 @@ export async function authenticate(req, res, next) {
     });
   }
 
+  // Make the logged-in user available to the next controller.
   req.user = user;
   next();
 }
