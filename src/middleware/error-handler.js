@@ -16,12 +16,18 @@ export function errorHandler(error, req, res, next) {
   }
 
   if (error instanceof z.ZodError) {
-    return res.status(400).json({
-      message: "Invalid input.",
-      errors: error.issues.map((issue) => ({
+    const validationErrors = [];
+
+    for (const issue of error.issues) {
+      validationErrors.push({
         field: issue.path.join("."),
         message: issue.message,
-      })),
+      });
+    }
+
+    return res.status(400).json({
+      message: "Invalid input.",
+      errors: validationErrors,
     });
   }
 

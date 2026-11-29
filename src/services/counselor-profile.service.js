@@ -1,5 +1,11 @@
-import { Prisma } from "@prisma/client";
-import * as profileRepository from "../repositories/counselor-profile.repository.js";
+import {
+  createProfile,
+  listProfiles,
+  findProfileById,
+  findProfileByUserId,
+  updateProfile,
+  deleteProfile,
+} from "../repositories/counselor-profile.repository.js";
 import { HttpError } from "../utils/http-error.js";
 
 export function requireCounselor(user, action) {
@@ -8,50 +14,77 @@ export function requireCounselor(user, action) {
   }
 }
 
-export async function createProfile(userId, input) {
+export async function createCounselorProfile(userId, input) {
   try {
-    return await profileRepository.createProfile(userId, input);
+    return await createProfile(userId, input);
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
+    // P2002 means a unique value already exists in the database.
+    if (error && error.code === "P2002") {
       throw new HttpError(409, "This counselor already has a profile.");
     }
+
     throw error;
   }
 }
 
-export function listProfiles(search) {
-  return profileRepository.listProfiles(search);
+export function findAllProfiles(search) {
+  return listProfiles(search);
 }
 
-export async function getProfile(id) {
-  const profile = await profileRepository.findProfileById(id);
+export async function findProfile(id) {
+  const profile = await findProfileById(id);
+
   if (!profile) {
     throw new HttpError(404, "Counselor profile not found.");
   }
+
   return profile;
 }
 
-async function rejectUnmatchedProfile(id) {
-  if (id && await profileRepository.findProfileIdentityById(id)) {
+export async function updateOwnProfile(userId, input) {
+  const profile = await findProfileByUserId(userId);
+
+  if (!profile) {
+    throw new HttpError(404, "Counselor profile not found.");
+  }
+
+  return updateProfile(profile.id, input);
+}
+
+export async function updateOwnedProfileById(userId, profileId, input) {
+  const profile = await findProfileById(profileId);
+
+  if (!profile) {
+    throw new HttpError(404, "Counselor profile not found.");
+  }
+
+  if (profile.userId !== userId) {
     throw new HttpError(403, "You can only modify your own counselor profile.");
   }
-  throw new HttpError(404, "Counselor profile not found.");
+
+  return updateProfile(profileId, input);
 }
 
-export async function updateProfile(userId, id, input) {
-  const profile = await profileRepository.updateOwnProfile(userId, id, input);
+export async function deleteOwnProfile(userId) {
+  const profile = await findProfileByUserId(userId);
+
   if (!profile) {
-    await rejectUnmatchedProfile(id);
+    throw new HttpError(404, "Counselor profile not found.");
   }
-  return profile;
+
+  await deleteProfile(profile.id);
 }
 
-export async function deleteProfile(userId, id) {
-  const count = await profileRepository.deleteOwnProfile(userId, id);
-  if (count === 0) {
-    await rejectUnmatchedProfile(id);
+export async function deleteOwnedProfileById(userId, profileId) {
+  const profile = await findProfileById(profileId);
+
+  if (!profile) {
+    throw new HttpError(404, "Counselor profile not found.");
   }
+
+  if (profile.userId !== userId) {
+    throw new HttpError(403, "You can only modify your own counselor profile.");
+  }
+
+  await deleteProfile(profileId);
 }
