@@ -37,7 +37,7 @@ Use JSON request bodies and add `Authorization: Bearer <token>` on protected rou
 | `GET /api/users/me` | Signed-in user | Returns the user's account, `200`. |
 | `PATCH /api/users/me` | Signed-in user | Send `name`, `password`, or both. Returns `200`. |
 | `DELETE /api/users/me` | Signed-in user | Deletes the account and its profile, if present. Returns `204`. |
-| `GET /order` | Admin only | Returns sample orders for an `ADMIN` token, `200`; other signed-in roles receive `403`. |
+| `GET /appointments` | Admin only | Returns sample appointments for an `ADMIN` token, `200`; other signed-in roles receive `403`. |
 | `POST /api/counselor-profiles` | Signed-in counselor | Send `bio`, `specialty`, and `yearsOfExperience`. Returns `201`. |
 | `GET /api/counselor-profiles` | Public | Returns the directory, `200`. Use `?search=` to filter by counselor name or specialty. |
 | `GET /api/counselor-profiles/:id` | Public | Returns one profile, `200`. Use the profile's `id` from the create or directory response. |
@@ -133,7 +133,7 @@ response contains a signed, one-hour JWT with three important claims:
 - `role`: the user's role
 - `exp`: the expiry time, added by `jsonwebtoken`
 
-The protected `GET /order` route runs two separate middleware guards in order:
+The protected `GET /appointments` route runs two separate middleware guards in order:
 
 1. `authenticate` verifies the Bearer token, its signature, expiry, user ID,
    role, and current database account. Missing, malformed, invalid, stale, and
@@ -157,7 +157,7 @@ denied.
 3. Start the API with `npm run dev` and run the collection from top to bottom.
 
 Each login request has a post-response script that saves `body.token` as the
-collection variable `{{token}}`. The following `/order` request therefore sends
+collection variable `{{token}}`. The following `/appointments` request therefore sends
 `Authorization: Bearer {{token}}` without manual copying. The collection tests
 admin access (`200`), customer denial (`403`), and missing, invalid, and expired
 tokens (`401`). The same cases are also covered by `npm test`.

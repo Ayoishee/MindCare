@@ -43,7 +43,7 @@
       }
     },
     {
-      "name": "2 - Admin can access order (200)",
+      "name": "2 - Admin can access appointments (200)",
       "event": [
         {
           "listen": "test",
@@ -60,7 +60,7 @@
         "header": [
           { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
         ],
-        "url": "{{baseUrl}}/order"
+        "url": "{{baseUrl}}/appointments"
       }
     },
     {
@@ -96,7 +96,7 @@
       }
     },
     {
-      "name": "4 - Customer cannot access order (403)",
+      "name": "4 - Customer cannot access appointments (403)",
       "event": [
         {
           "listen": "test",
@@ -113,7 +113,7 @@
         "header": [
           { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
         ],
-        "url": "{{baseUrl}}/order"
+        "url": "{{baseUrl}}/appointments"
       }
     },
     {
@@ -132,7 +132,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/order"
+        "url": "{{baseUrl}}/appointments"
       }
     },
     {
@@ -153,7 +153,7 @@
         "header": [
           { "key": "Authorization", "value": "Bearer this-is-not-a-valid-jwt", "type": "text" }
         ],
-        "url": "{{baseUrl}}/order"
+        "url": "{{baseUrl}}/appointments"
       }
     },
     {
@@ -190,7 +190,7 @@
         "header": [
           { "key": "Authorization", "value": "Bearer {{expiredToken}}", "type": "text" }
         ],
-        "url": "{{baseUrl}}/order"
+        "url": "{{baseUrl}}/appointments"
       },
       "description": "Set the collection's jwtSecret value to the same JWT_SECRET used by the local API. The pre-request script signs an already-expired token for the seeded admin."
     }

@@ -2,7 +2,7 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import { accountsRouter } from "./routes/account.routes.js";
 import { counselorProfilesRouter } from "./routes/counselor-profile.routes.js";
-import { orderRouter } from "./routes/order.routes.js";
+import { appointmentRouter } from "./routes/appointment.routes.js";
 import { notFound, errorHandler } from "./middleware/error-handler.js";
 
 export const app = express();
@@ -15,7 +15,7 @@ app.use(express.static(publicDirectory));
 
 app.use("/api", accountsRouter);
 app.use("/api/counselor-profiles", counselorProfilesRouter);
-app.use(orderRouter);
+app.use(appointmentRouter);
 
 app.use(notFound);
 // Express 5 forwards errors from async endpoints here.

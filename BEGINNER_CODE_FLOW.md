@@ -92,24 +92,24 @@ Follow the code in this order:
 5. The controller returns the token. The Postman post-response script saves it
    as the collection variable `{{token}}`.
 
-## Example: admin-only order route
+## Example: admin-only appointment route
 
 Postman sends:
 
 ```http
-GET /order
+GET /appointments
 Authorization: Bearer {{token}}
 ```
 
 Follow the code in this order:
 
-1. `src/routes/order.routes.js` lists the three functions that must run.
+1. `src/routes/appointment.routes.js` lists the three functions that must run.
 2. `authenticate` in `src/middleware/authenticate.js` verifies the JWT. A
    missing, invalid, or expired token stops here with `401 Unauthorized`.
 3. `authorizeRoles("ADMIN")` in `src/middleware/authorize.js` checks the role.
    A signed-in customer stops here with `403 Forbidden`.
-4. `getOrders` in `src/controllers/order.controller.js` runs only for an admin
-   and returns `200 OK`.
+4. `getAppointments` in `src/controllers/appointment.controller.js` runs only
+   for an admin and returns `200 OK`.
 
 Remember:
 

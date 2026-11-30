@@ -408,7 +408,7 @@ describe("Account API integration tests", () => {
   });
 });
 
-describe("Order RBAC integration tests", () => {
+describe("Appointment RBAC integration tests", () => {
   async function createRoleUser(role) {
     const email = `${role.toLowerCase()}@mindcare.test`;
     const password = `${role}Password123!`;
@@ -431,22 +431,22 @@ describe("Order RBAC integration tests", () => {
     return { user, token: login.body.token };
   }
 
-  it("allows an authenticated admin to access /order", async () => {
+  it("allows an authenticated admin to access /appointments", async () => {
     const { token } = await createRoleUser("ADMIN");
 
     const response = await request(app)
-      .get("/order")
+      .get("/appointments")
       .auth(token, { type: "bearer" })
       .expect(200);
 
-    expect(response.body.orders).toHaveLength(2);
+    expect(response.body.appointments).toHaveLength(2);
   });
 
-  it("returns 403 when an authenticated customer accesses /order", async () => {
+  it("returns 403 when a customer accesses /appointments", async () => {
     const { token } = await createRoleUser("CUSTOMER");
 
     await request(app)
-      .get("/order")
+      .get("/appointments")
       .auth(token, { type: "bearer" })
       .expect(403, {
         message: "You do not have permission to access this resource.",
@@ -456,10 +456,10 @@ describe("Order RBAC integration tests", () => {
   it("returns 401 for missing, invalid, and expired tokens", async () => {
     const { user } = await createRoleUser("ADMIN");
 
-    await request(app).get("/order").expect(401);
+    await request(app).get("/appointments").expect(401);
 
     await request(app)
-      .get("/order")
+      .get("/appointments")
       .auth("not-a-jwt", { type: "bearer" })
       .expect(401);
 
@@ -473,7 +473,7 @@ describe("Order RBAC integration tests", () => {
     );
 
     await request(app)
-      .get("/order")
+      .get("/appointments")
       .auth(expiredToken, { type: "bearer" })
       .expect(401);
   });
