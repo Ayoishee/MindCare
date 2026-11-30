@@ -12,6 +12,7 @@ MindCare separates the middle work into two small extra layers:
 request
   -> route
   -> authentication (only for protected routes)
+  -> authorization (only when a particular role is required)
   -> controller
   -> validation
   -> service
@@ -65,6 +66,57 @@ Follow the code in this order:
 3. `getMe` in the account controller reads `req.user.id`.
 4. The service and repository find that user.
 5. The controller sends the user as JSON.
+
+## Example: log in and receive a JWT
+
+The browser or Postman sends:
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@mindcare.test",
+  "password": "AdminPassword123!"
+}
+```
+
+Follow the code in this order:
+
+1. `src/routes/account.routes.js` sends the request to the `login` controller.
+2. `src/controllers/account.controller.js` validates the email and password.
+3. `src/services/account.service.js` finds the user and compares the password
+   with the saved hash.
+4. The service signs a JWT containing `sub` (user ID), `role`, and `exp`
+   (expiry time).
+5. The controller returns the token. The Postman post-response script saves it
+   as the collection variable `{{token}}`.
+
+## Example: admin-only order route
+
+Postman sends:
+
+```http
+GET /order
+Authorization: Bearer {{token}}
+```
+
+Follow the code in this order:
+
+1. `src/routes/order.routes.js` lists the three functions that must run.
+2. `authenticate` in `src/middleware/authenticate.js` verifies the JWT. A
+   missing, invalid, or expired token stops here with `401 Unauthorized`.
+3. `authorizeRoles("ADMIN")` in `src/middleware/authorize.js` checks the role.
+   A signed-in customer stops here with `403 Forbidden`.
+4. `getOrders` in `src/controllers/order.controller.js` runs only for an admin
+   and returns `200 OK`.
+
+Remember:
+
+- Authentication asks: **Who are you?**
+- Authorization asks: **Are you allowed to do this?**
+- `401` means the request is not successfully authenticated.
+- `403` means the user is authenticated but does not have permission.
 
 ## How to study the project
 

@@ -178,6 +178,7 @@ describe("Account API integration tests", () => {
     );
 
     expect(payload.sub).toBe(user.id);
+    expect(payload.role).toBe(user.role);
     expect(payload.exp - payload.iat).toBe(3600);
 
     const response = await request(app)
@@ -403,6 +404,77 @@ describe("Account API integration tests", () => {
     await request(app)
       .get("/api/users/me")
       .auth(token, { type: "bearer" })
+      .expect(401);
+  });
+});
+
+describe("Order RBAC integration tests", () => {
+  async function createRoleUser(role) {
+    const email = `${role.toLowerCase()}@mindcare.test`;
+    const password = `${role}Password123!`;
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const user = await prisma.user.create({
+      data: {
+        name: `${role} User`,
+        email,
+        passwordHash,
+        role,
+      },
+    });
+
+    const login = await request(app)
+      .post("/api/auth/login")
+      .send({ email, password })
+      .expect(200);
+
+    return { user, token: login.body.token };
+  }
+
+  it("allows an authenticated admin to access /order", async () => {
+    const { token } = await createRoleUser("ADMIN");
+
+    const response = await request(app)
+      .get("/order")
+      .auth(token, { type: "bearer" })
+      .expect(200);
+
+    expect(response.body.orders).toHaveLength(2);
+  });
+
+  it("returns 403 when an authenticated customer accesses /order", async () => {
+    const { token } = await createRoleUser("CUSTOMER");
+
+    await request(app)
+      .get("/order")
+      .auth(token, { type: "bearer" })
+      .expect(403, {
+        message: "You do not have permission to access this resource.",
+      });
+  });
+
+  it("returns 401 for missing, invalid, and expired tokens", async () => {
+    const { user } = await createRoleUser("ADMIN");
+
+    await request(app).get("/order").expect(401);
+
+    await request(app)
+      .get("/order")
+      .auth("not-a-jwt", { type: "bearer" })
+      .expect(401);
+
+    const expiredToken = jwt.sign(
+      { role: "ADMIN" },
+      process.env.JWT_SECRET,
+      {
+        subject: user.id,
+        expiresIn: -1,
+      }
+    );
+
+    await request(app)
+      .get("/order")
+      .auth(expiredToken, { type: "bearer" })
       .expect(401);
   });
 });

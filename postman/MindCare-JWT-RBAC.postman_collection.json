@@ -1,0 +1,207 @@
+{
+  "info": {
+    "_postman_id": "81e12b8b-eac8-49a6-8841-7d76738b67bb",
+    "name": "MindCare JWT and RBAC Lab",
+    "description": "Run the requests from top to bottom after `npm run seed:rbac`. Login scripts save the JWT in the `token` collection variable automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1 - Admin login (saves token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login returns 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.expect(body.token).to.be.a('string').and.not.empty;",
+              "pm.collectionVariables.set('token', body.token);",
+              "pm.collectionVariables.set('adminToken', body.token);",
+              "pm.collectionVariables.set('adminUserId', body.user.id);",
+              "pm.test('JWT contains user ID, ADMIN role, and expiry', function () {",
+              "  const payload = JSON.parse(atob(body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+              "  pm.expect(payload.sub).to.eql(body.user.id);",
+              "  pm.expect(payload.role).to.eql('ADMIN');",
+              "  pm.expect(payload.exp).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@mindcare.test\",\n  \"password\": \"AdminPassword123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "2 - Admin can access order (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin receives 200 OK', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+        ],
+        "url": "{{baseUrl}}/order"
+      }
+    },
+    {
+      "name": "3 - Customer login (replaces token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login returns 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('token', body.token);",
+              "pm.collectionVariables.set('customerToken', body.token);",
+              "pm.test('Customer token has CUSTOMER role', function () {",
+              "  const payload = JSON.parse(atob(body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+              "  pm.expect(payload.role).to.eql('CUSTOMER');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"customer@mindcare.test\",\n  \"password\": \"CustomerPassword123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "4 - Customer cannot access order (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Customer receives 403 Forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+        ],
+        "url": "{{baseUrl}}/order"
+      }
+    },
+    {
+      "name": "5 - Missing token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Missing token receives 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/order"
+      }
+    },
+    {
+      "name": "6 - Invalid token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid token receives 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer this-is-not-a-valid-jwt", "type": "text" }
+        ],
+        "url": "{{baseUrl}}/order"
+      }
+    },
+    {
+      "name": "7 - Expired token (401)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const CryptoJS = require('crypto-js');",
+              "const encode = value => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(JSON.stringify(value))).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+              "const now = Math.floor(Date.now() / 1000);",
+              "const header = encode({ alg: 'HS256', typ: 'JWT' });",
+              "const payload = encode({ sub: pm.collectionVariables.get('adminUserId'), role: 'ADMIN', iat: now - 120, exp: now - 60 });",
+              "const unsigned = `${header}.${payload}`;",
+              "const signature = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(unsigned, pm.collectionVariables.get('jwtSecret'))).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+              "pm.collectionVariables.set('expiredToken', `${unsigned}.${signature}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expired token receives 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{expiredToken}}", "type": "text" }
+        ],
+        "url": "{{baseUrl}}/order"
+      },
+      "description": "Set the collection's jwtSecret value to the same JWT_SECRET used by the local API. The pre-request script signs an already-expired token for the seeded admin."
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "customerToken", "value": "" },
+    { "key": "adminUserId", "value": "" },
+    { "key": "expiredToken", "value": "" },
+    { "key": "jwtSecret", "value": "replace-with-the-same-value-as-JWT_SECRET" }
+  ]
+}

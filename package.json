@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "db:generate": "prisma generate",
     "db:setup": "node scripts/migrate.js",
+    "seed:rbac": "node scripts/seed-rbac-users.js",
     "test": "vitest run"
   },
   "repository": {

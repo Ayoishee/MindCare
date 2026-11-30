@@ -28,7 +28,8 @@ export async function authenticate(req, res, next) {
 
   const payloadIsInvalid = !payload
     || typeof payload !== "object"
-    || typeof payload.sub !== "string";
+    || typeof payload.sub !== "string"
+    || typeof payload.role !== "string";
 
   if (payloadIsInvalid) {
     return res.status(401).json({
@@ -44,7 +45,18 @@ export async function authenticate(req, res, next) {
     });
   }
 
+  // Reject a stale token if the account's role has changed since login.
+  if (payload.role !== user.role) {
+    return res.status(401).json({
+      message: "Token role is no longer valid.",
+    });
+  }
+
   // Make the logged-in user available to the next controller.
   req.user = user;
+  req.auth = {
+    userId: payload.sub,
+    role: payload.role,
+  };
   next();
 }

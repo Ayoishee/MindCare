@@ -25,12 +25,14 @@ export async function registerAccount(input) {
 }
 
 export async function loginAccount(input) {
+  // Step 1: Find the account by its email address.
   const user = await findUserByEmail(input.email);
 
   if (!user) {
     throw new HttpError(401, "Invalid email or password.");
   }
 
+  // Step 2: Compare the submitted password with the saved password hash.
   const passwordIsCorrect = await bcrypt.compare(
     input.password,
     user.passwordHash
@@ -40,13 +42,29 @@ export async function loginAccount(input) {
     throw new HttpError(401, "Invalid email or password.");
   }
 
-  const token = jwt.sign({}, jwtSecret, {
-    algorithm: "HS256",
-    subject: user.id,
-    expiresIn: "1h",
-  });
+  // Step 3: Sign a JWT containing the user's role. jsonwebtoken adds the
+  // issued-at time (iat) and expiry time (exp); subject becomes sub.
+  const token = jwt.sign(
+    { role: user.role },
+    jwtSecret,
+    {
+      algorithm: "HS256",
+      subject: user.id,
+      expiresIn: "1h",
+    }
+  );
 
-  return { token, tokenType: "Bearer", expiresIn: 3600 };
+  return {
+    token,
+    tokenType: "Bearer",
+    expiresIn: 3600,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    },
+  };
 }
 
 export function getAccount(id) {

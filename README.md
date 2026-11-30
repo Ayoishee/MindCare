@@ -20,6 +20,7 @@ Put the generated value in `JWT_SECRET` in `.env`. The default development datab
 ```sh
 npm run db:generate
 npm run db:setup
+npm run seed:rbac
 npm run dev
 ```
 
@@ -36,6 +37,7 @@ Use JSON request bodies and add `Authorization: Bearer <token>` on protected rou
 | `GET /api/users/me` | Signed-in user | Returns the user's account, `200`. |
 | `PATCH /api/users/me` | Signed-in user | Send `name`, `password`, or both. Returns `200`. |
 | `DELETE /api/users/me` | Signed-in user | Deletes the account and its profile, if present. Returns `204`. |
+| `GET /order` | Admin only | Returns sample orders for an `ADMIN` token, `200`; other signed-in roles receive `403`. |
 | `POST /api/counselor-profiles` | Signed-in counselor | Send `bio`, `specialty`, and `yearsOfExperience`. Returns `201`. |
 | `GET /api/counselor-profiles` | Public | Returns the directory, `200`. Use `?search=` to filter by counselor name or specialty. |
 | `GET /api/counselor-profiles/:id` | Public | Returns one profile, `200`. Use the profile's `id` from the create or directory response. |
@@ -113,6 +115,52 @@ This command demonstrates both create → read → update → delete flows. Supe
 | Profiles | Target another counselor's profile for update or deletion | `403`; the other profile stays intact |
 | Profiles | Delete one's own profile | `204`; reading it by ID afterward returns `404` |
 | Profiles | Delete the account that owns a profile | `204` for account deletion; the profile is also deleted |
+
+## JWT and role-based authorization lab
+
+Run `npm run seed:rbac` once to create or refresh these local demonstration
+accounts:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| `ADMIN` | `admin@mindcare.test` | `AdminPassword123!` |
+| `CUSTOMER` | `customer@mindcare.test` | `CustomerPassword123!` |
+
+`POST /api/auth/login` checks the submitted email and password. A successful
+response contains a signed, one-hour JWT with three important claims:
+
+- `sub`: the user's database ID
+- `role`: the user's role
+- `exp`: the expiry time, added by `jsonwebtoken`
+
+The protected `GET /order` route runs two separate middleware guards in order:
+
+1. `authenticate` verifies the Bearer token, its signature, expiry, user ID,
+   role, and current database account. Missing, malformed, invalid, stale, and
+   expired tokens receive **401 Unauthorized**.
+2. `authorizeRoles("ADMIN")` checks whether the authenticated user has an
+   allowed role. A valid `CUSTOMER` token receives **403 Forbidden** because
+   the user's identity is known but that role is not allowed.
+
+In short, **authentication** proves who the user is; **authorization** decides
+what that authenticated user may do. A `401` means valid authentication is
+missing, while a `403` means authentication succeeded but permission was
+denied.
+
+### Postman
+
+1. Import
+   [`postman/MindCare-JWT-RBAC.postman_collection.json`](./postman/MindCare-JWT-RBAC.postman_collection.json).
+2. Set the collection variable `jwtSecret` to exactly the same value as
+   `JWT_SECRET` in `.env`. It is used only to create the deliberately expired
+   token in the final local lab test.
+3. Start the API with `npm run dev` and run the collection from top to bottom.
+
+Each login request has a post-response script that saves `body.token` as the
+collection variable `{{token}}`. The following `/order` request therefore sends
+`Authorization: Bearer {{token}}` without manual copying. The collection tests
+admin access (`200`), customer denial (`403`), and missing, invalid, and expired
+tokens (`401`). The same cases are also covered by `npm test`.
 
 ## Lab responsibilities
 
