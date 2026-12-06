@@ -431,35 +431,136 @@ describe("Appointment RBAC integration tests", () => {
     return { user, token: login.body.token };
   }
 
-  it("allows an authenticated admin to access /appointments", async () => {
-    const { token } = await createRoleUser("ADMIN");
+  async function createDoctorWithSlot() {
+    const doctor = await createRoleUser("COUNSELOR");
+
+    await prisma.counselorProfile.create({
+      data: {
+        userId: doctor.user.id,
+        bio: "Doctor profile for the appointment test.",
+        specialty: "Stress management",
+        yearsOfExperience: 5,
+      },
+    });
+
+    const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const endsAt = new Date(startsAt.getTime() + 30 * 60 * 1000);
 
     const response = await request(app)
-      .get("/appointments")
-      .auth(token, { type: "bearer" })
-      .expect(200);
+      .post("/api/slots")
+      .auth(doctor.token, { type: "bearer" })
+      .send({
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+      })
+      .expect(201);
 
-    expect(response.body.appointments).toHaveLength(2);
+    return { ...doctor, slot: response.body.slot };
+  }
+
+  it("completes the doctor-slot and patient-booking workflow", async () => {
+    const doctor = await createDoctorWithSlot();
+    const client = await createRoleUser("CLIENT");
+    const admin = await createRoleUser("ADMIN");
+
+    const available = await request(app)
+      .get("/api/slots")
+      .expect(200);
+    expect(available.body.slots).toHaveLength(1);
+
+    const booking = await request(app)
+      .post("/api/appointments")
+      .auth(client.token, { type: "bearer" })
+      .send({ slotId: doctor.slot.id })
+      .expect(201);
+    expect(booking.body.appointment).toMatchObject({
+      clientId: client.user.id,
+      counselorId: doctor.user.id,
+      status: "BOOKED",
+    });
+
+    const clientView = await request(app)
+      .get("/api/appointments/mine")
+      .auth(client.token, { type: "bearer" })
+      .expect(200);
+    expect(clientView.body.appointments).toHaveLength(1);
+
+    const doctorView = await request(app)
+      .get("/api/appointments/mine")
+      .auth(doctor.token, { type: "bearer" })
+      .expect(200);
+    expect(doctorView.body.appointments[0].client.name).toBe("CLIENT User");
+
+    const adminView = await request(app)
+      .get("/api/appointments")
+      .auth(admin.token, { type: "bearer" })
+      .expect(200);
+    expect(adminView.body.appointments).toHaveLength(1);
+
+    const remainingSlots = await request(app)
+      .get("/api/slots")
+      .expect(200);
+    expect(remainingSlots.body.slots).toHaveLength(0);
   });
 
-  it("returns 403 when a customer accesses /appointments", async () => {
-    const { token } = await createRoleUser("CUSTOMER");
+  it("prevents two patients from booking the same slot", async () => {
+    const doctor = await createDoctorWithSlot();
+    const firstClient = await createRoleUser("CLIENT");
+    const secondClient = await registerAndLogin({
+      ...account,
+      name: "Second Client",
+      email: "second-client@mindcare.test",
+    });
 
     await request(app)
-      .get("/appointments")
-      .auth(token, { type: "bearer" })
-      .expect(403, {
-        message: "You do not have permission to access this resource.",
-      });
+      .post("/api/appointments")
+      .auth(firstClient.token, { type: "bearer" })
+      .send({ slotId: doctor.slot.id })
+      .expect(201);
+
+    await request(app)
+      .post("/api/appointments")
+      .auth(secondClient.token, { type: "bearer" })
+      .send({ slotId: doctor.slot.id })
+      .expect(409, { message: "This slot has already been booked." });
+  });
+
+  it("enforces the client, counselor, and admin responsibilities", async () => {
+    const client = await createRoleUser("CLIENT");
+    const doctor = await createRoleUser("COUNSELOR");
+    const admin = await createRoleUser("ADMIN");
+
+    await request(app)
+      .post("/api/slots")
+      .auth(client.token, { type: "bearer" })
+      .send({})
+      .expect(403);
+
+    await request(app)
+      .post("/api/appointments")
+      .auth(doctor.token, { type: "bearer" })
+      .send({})
+      .expect(403);
+
+    await request(app)
+      .get("/api/appointments")
+      .auth(client.token, { type: "bearer" })
+      .expect(403);
+
+    await request(app)
+      .post("/api/appointments")
+      .auth(admin.token, { type: "bearer" })
+      .send({})
+      .expect(403);
   });
 
   it("returns 401 for missing, invalid, and expired tokens", async () => {
     const { user } = await createRoleUser("ADMIN");
 
-    await request(app).get("/appointments").expect(401);
+    await request(app).get("/api/appointments").expect(401);
 
     await request(app)
-      .get("/appointments")
+      .get("/api/appointments")
       .auth("not-a-jwt", { type: "bearer" })
       .expect(401);
 
@@ -473,7 +574,7 @@ describe("Appointment RBAC integration tests", () => {
     );
 
     await request(app)
-      .get("/appointments")
+      .get("/api/appointments")
       .auth(expiredToken, { type: "bearer" })
       .expect(401);
   });

@@ -1,6 +1,8 @@
 # MindCare backend lab
 
-MindCare is a local JSON API for user accounts and a counselor directory. It uses Express, Prisma, SQLite, Vitest, and Supertest.
+MindCare is a local JSON API for user accounts, counselor profiles, available
+slots, and patient appointments. It uses Express, Prisma, SQLite, Vitest, and
+Supertest.
 
 New to backend development? Read [BEGINNER_CODE_FLOW.md](./BEGINNER_CODE_FLOW.md)
 for a simple request-by-request walkthrough of the folders.
@@ -37,7 +39,11 @@ Use JSON request bodies and add `Authorization: Bearer <token>` on protected rou
 | `GET /api/users/me` | Signed-in user | Returns the user's account, `200`. |
 | `PATCH /api/users/me` | Signed-in user | Send `name`, `password`, or both. Returns `200`. |
 | `DELETE /api/users/me` | Signed-in user | Deletes the account and its profile, if present. Returns `204`. |
-| `GET /appointments` | Admin only | Returns sample appointments for an `ADMIN` token, `200`; other signed-in roles receive `403`. |
+| `GET /api/slots` | Public | Lists future slots that have not been booked. Optional `?counselorId=` filter. |
+| `POST /api/slots` | Counselor only | Publishes a future slot with `startsAt` and `endsAt`. Returns `201`. |
+| `POST /api/appointments` | Client only | Books an available `slotId`. Returns `201`. |
+| `GET /api/appointments/mine` | Client or counselor | Clients see their bookings; counselors see their patient schedule. |
+| `GET /api/appointments` | Admin only | Lists every appointment for supervision. |
 | `POST /api/counselor-profiles` | Signed-in counselor | Send `bio`, `specialty`, and `yearsOfExperience`. Returns `201`. |
 | `GET /api/counselor-profiles` | Public | Returns the directory, `200`. Use `?search=` to filter by counselor name or specialty. |
 | `GET /api/counselor-profiles/:id` | Public | Returns one profile, `200`. Use the profile's `id` from the create or directory response. |
@@ -106,6 +112,12 @@ This command demonstrates both create → read → update → delete flows. Supe
 | Accounts | Submit disallowed fields on update | `400`; role, email, and ownership stay intact |
 | Accounts | Read account responses | Passwords and hashes are absent |
 | Accounts | Delete one's account | `204`; the old token gets `401` |
+| Appointments | Counselor publishes an available future slot | `201` |
+| Appointments | Client books an available slot | `201`; the slot cannot be booked twice |
+| Appointments | Client or counselor reads their own schedule | `200` with only related appointments |
+| Appointments | Admin supervises every appointment | `200` |
+| Appointments | Use the wrong role for an action | `403` |
+| Appointments | Use a missing, invalid, or expired JWT | `401` |
 | Profiles | Create one's own profile | `201`; owner comes from the token |
 | Profiles | Create a second profile or submit invalid fields | `409` for a duplicate, `400` for invalid fields |
 | Profiles | Create without login or as a client | `401` without login, `403` for a client |
@@ -124,7 +136,8 @@ accounts:
 | Role | Email | Password |
 | --- | --- | --- |
 | `ADMIN` | `admin@mindcare.test` | `AdminPassword123!` |
-| `CUSTOMER` | `customer@mindcare.test` | `CustomerPassword123!` |
+| `CLIENT` (patient) | `client@mindcare.test` | `ClientPassword123!` |
+| `COUNSELOR` (doctor) | `doctor@mindcare.test` | `DoctorPassword123!` |
 
 `POST /api/auth/login` checks the submitted email and password. A successful
 response contains a signed, one-hour JWT with three important claims:
@@ -133,19 +146,35 @@ response contains a signed, one-hour JWT with three important claims:
 - `role`: the user's role
 - `exp`: the expiry time, added by `jsonwebtoken`
 
-The protected `GET /appointments` route runs two separate middleware guards in order:
+Protected appointment routes run two separate middleware guards in order:
 
 1. `authenticate` verifies the Bearer token, its signature, expiry, user ID,
    role, and current database account. Missing, malformed, invalid, stale, and
    expired tokens receive **401 Unauthorized**.
-2. `authorizeRoles("ADMIN")` checks whether the authenticated user has an
-   allowed role. A valid `CUSTOMER` token receives **403 Forbidden** because
-   the user's identity is known but that role is not allowed.
+2. `authorizeRoles(...)` checks whether the authenticated user has an allowed
+   role. A valid token with the wrong role receives **403 Forbidden** because
+   the user's identity is known but that action is not allowed.
 
 In short, **authentication** proves who the user is; **authorization** decides
 what that authenticated user may do. A `401` means valid authentication is
 missing, while a `403` means authentication succeeded but permission was
 denied.
+
+### Appointment workflow
+
+The roles have separate responsibilities:
+
+1. A `COUNSELOR` creates a public profile and publishes future availability
+   using `POST /api/slots`.
+2. A `CLIENT` browses `GET /api/slots` and books one with
+   `POST /api/appointments`.
+3. The database allows only one appointment for each slot, preventing double
+   booking.
+4. The client uses `GET /api/appointments/mine` to see their own bookings.
+5. The counselor uses the same endpoint to see which patient to treat and at
+   what time.
+6. An `ADMIN` uses `GET /api/appointments` to supervise all appointments. The
+   admin does not publish slots or book appointments.
 
 ### Postman
 
@@ -157,10 +186,12 @@ denied.
 3. Start the API with `npm run dev` and run the collection from top to bottom.
 
 Each login request has a post-response script that saves `body.token` as the
-collection variable `{{token}}`. The following `/appointments` request therefore sends
-`Authorization: Bearer {{token}}` without manual copying. The collection tests
-admin access (`200`), customer denial (`403`), and missing, invalid, and expired
-tokens (`401`). The same cases are also covered by `npm test`.
+collection variable `{{token}}`, so later requests send
+`Authorization: Bearer {{token}}` without manual copying. The collection
+demonstrates the complete counselor → slot → client booking → counselor
+schedule → admin supervision workflow. It also tests incorrect roles (`403`)
+and missing, invalid, and expired tokens (`401`). The same cases are covered by
+`npm test`.
 
 ## Lab responsibilities
 

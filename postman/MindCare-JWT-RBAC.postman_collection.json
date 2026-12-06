@@ -1,206 +1,294 @@
 {
   "info": {
     "_postman_id": "81e12b8b-eac8-49a6-8841-7d76738b67bb",
-    "name": "MindCare JWT and RBAC Lab",
-    "description": "Run the requests from top to bottom after `npm run seed:rbac`. Login scripts save the JWT in the `token` collection variable automatically.",
+    "name": "MindCare Appointment JWT and RBAC Lab",
+    "description": "Run after `npm run seed:rbac`. Login scripts save each JWT in the token collection variable automatically.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "1 - Admin login (saves token)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Login returns 200', () => pm.response.to.have.status(200));",
-              "const body = pm.response.json();",
-              "pm.expect(body.token).to.be.a('string').and.not.empty;",
-              "pm.collectionVariables.set('token', body.token);",
-              "pm.collectionVariables.set('adminToken', body.token);",
-              "pm.collectionVariables.set('adminUserId', body.user.id);",
-              "pm.test('JWT contains user ID, ADMIN role, and expiry', function () {",
-              "  const payload = JSON.parse(atob(body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
-              "  pm.expect(payload.sub).to.eql(body.user.id);",
-              "  pm.expect(payload.role).to.eql('ADMIN');",
-              "  pm.expect(payload.exp).to.be.a('number');",
-              "});"
-            ]
-          }
-        }
-      ],
+      "name": "1 - Counselor login",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Counselor login returns 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.collectionVariables.set('token', body.token);",
+          "pm.collectionVariables.set('counselorToken', body.token);",
+          "pm.test('JWT contains counselor ID, role, and expiry', function () {",
+          "  const payload = JSON.parse(atob(body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+          "  pm.expect(payload.sub).to.eql(body.user.id);",
+          "  pm.expect(payload.role).to.eql('COUNSELOR');",
+          "  pm.expect(payload.exp).to.be.a('number');",
+          "});"
+        ]}
+      }],
       "request": {
         "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"admin@mindcare.test\",\n  \"password\": \"AdminPassword123!\"\n}"
-        },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"doctor@mindcare.test\",\n  \"password\": \"DoctorPassword123!\"\n}" },
         "url": "{{baseUrl}}/api/auth/login"
       }
     },
     {
-      "name": "2 - Admin can access appointments (200)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Admin receives 200 OK', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
-        ],
-        "url": "{{baseUrl}}/appointments"
-      }
-    },
-    {
-      "name": "3 - Customer login (replaces token)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Login returns 200', () => pm.response.to.have.status(200));",
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('token', body.token);",
-              "pm.collectionVariables.set('customerToken', body.token);",
-              "pm.test('Customer token has CUSTOMER role', function () {",
-              "  const payload = JSON.parse(atob(body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
-              "  pm.expect(payload.role).to.eql('CUSTOMER');",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"customer@mindcare.test\",\n  \"password\": \"CustomerPassword123!\"\n}"
-        },
-        "url": "{{baseUrl}}/api/auth/login"
-      }
-    },
-    {
-      "name": "4 - Customer cannot access appointments (403)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Customer receives 403 Forbidden', () => pm.response.to.have.status(403));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
-        ],
-        "url": "{{baseUrl}}/appointments"
-      }
-    },
-    {
-      "name": "5 - Missing token (401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Missing token receives 401 Unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/appointments"
-      }
-    },
-    {
-      "name": "6 - Invalid token (401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Invalid token receives 401 Unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          { "key": "Authorization", "value": "Bearer this-is-not-a-valid-jwt", "type": "text" }
-        ],
-        "url": "{{baseUrl}}/appointments"
-      }
-    },
-    {
-      "name": "7 - Expired token (401)",
+      "name": "2 - Counselor publishes a slot",
       "event": [
         {
           "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const CryptoJS = require('crypto-js');",
-              "const encode = value => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(JSON.stringify(value))).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
-              "const now = Math.floor(Date.now() / 1000);",
-              "const header = encode({ alg: 'HS256', typ: 'JWT' });",
-              "const payload = encode({ sub: pm.collectionVariables.get('adminUserId'), role: 'ADMIN', iat: now - 120, exp: now - 60 });",
-              "const unsigned = `${header}.${payload}`;",
-              "const signature = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(unsigned, pm.collectionVariables.get('jwtSecret'))).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
-              "pm.collectionVariables.set('expiredToken', `${unsigned}.${signature}`);"
-            ]
-          }
+          "script": { "type": "text/javascript", "exec": [
+            "const startsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);",
+            "const endsAt = new Date(startsAt.getTime() + 30 * 60 * 1000);",
+            "pm.collectionVariables.set('slotStartsAt', startsAt.toISOString());",
+            "pm.collectionVariables.set('slotEndsAt', endsAt.toISOString());"
+          ]}
         },
         {
           "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Expired token receives 401 Unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('Counselor creates a slot with 201', () => pm.response.to.have.status(201));",
+            "const body = pm.response.json();",
+            "pm.collectionVariables.set('slotId', body.slot.id);"
+          ]}
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"startsAt\": \"{{slotStartsAt}}\",\n  \"endsAt\": \"{{slotEndsAt}}\"\n}" },
+        "url": "{{baseUrl}}/api/slots"
+      }
+    },
+    {
+      "name": "3 - Browse available slots",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Available slots return 200', () => pm.response.to.have.status(200));",
+          "pm.test('New slot is available', function () {",
+          "  const ids = pm.response.json().slots.map(slot => slot.id);",
+          "  pm.expect(ids).to.include(pm.collectionVariables.get('slotId'));",
+          "});"
+        ]}
+      }],
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/slots" }
+    },
+    {
+      "name": "4 - Client login",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Client login returns 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.collectionVariables.set('token', body.token);",
+          "pm.collectionVariables.set('clientToken', body.token);",
+          "pm.test('Client JWT has CLIENT role', function () {",
+          "  const payload = JSON.parse(atob(body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+          "  pm.expect(payload.role).to.eql('CLIENT');",
+          "});"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"client@mindcare.test\",\n  \"password\": \"ClientPassword123!\"\n}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "5 - Client books the selected slot",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Appointment is created with 201', () => pm.response.to.have.status(201));",
+          "const body = pm.response.json();",
+          "pm.collectionVariables.set('appointmentId', body.appointment.id);",
+          "pm.expect(body.appointment.slotId).to.eql(pm.collectionVariables.get('slotId'));"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"slotId\": \"{{slotId}}\"\n}" },
+        "url": "{{baseUrl}}/api/appointments"
+      }
+    },
+    {
+      "name": "6 - Client sees own appointments",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Client schedule returns 200', () => pm.response.to.have.status(200));",
+          "pm.test('Booked appointment is present', function () {",
+          "  const ids = pm.response.json().appointments.map(item => item.id);",
+          "  pm.expect(ids).to.include(pm.collectionVariables.get('appointmentId'));",
+          "});"
+        ]}
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/appointments/mine"
+      }
+    },
+    {
+      "name": "7 - Client cannot supervise all appointments (403)",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Client receives 403 Forbidden', () => pm.response.to.have.status(403));"
+        ]}
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/appointments"
+      }
+    },
+    {
+      "name": "8 - Counselor login again",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Counselor login returns 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.collectionVariables.set('token', body.token);"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"doctor@mindcare.test\",\n  \"password\": \"DoctorPassword123!\"\n}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "9 - Counselor sees patient schedule",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Counselor schedule returns 200', () => pm.response.to.have.status(200));",
+          "pm.test('Schedule includes the booked patient', function () {",
+          "  const appointment = pm.response.json().appointments.find(item => item.id === pm.collectionVariables.get('appointmentId'));",
+          "  pm.expect(appointment).to.be.an('object');",
+          "  pm.expect(appointment.client.name).to.eql('Demo Patient');",
+          "});"
+        ]}
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/appointments/mine"
+      }
+    },
+    {
+      "name": "10 - Admin login",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Admin login returns 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.collectionVariables.set('token', body.token);",
+          "pm.collectionVariables.set('adminToken', body.token);",
+          "pm.collectionVariables.set('adminUserId', body.user.id);"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@mindcare.test\",\n  \"password\": \"AdminPassword123!\"\n}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "11 - Admin supervises all appointments",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Admin receives 200 OK', () => pm.response.to.have.status(200));",
+          "pm.test('Admin can see the new appointment', function () {",
+          "  const ids = pm.response.json().appointments.map(item => item.id);",
+          "  pm.expect(ids).to.include(pm.collectionVariables.get('appointmentId'));",
+          "});"
+        ]}
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/appointments"
+      }
+    },
+    {
+      "name": "12 - Missing token (401)",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Missing token receives 401', () => pm.response.to.have.status(401));"
+        ]}
+      }],
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/appointments" }
+    },
+    {
+      "name": "13 - Invalid token (401)",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Invalid token receives 401', () => pm.response.to.have.status(401));"
+        ]}
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer invalid-token" }],
+        "url": "{{baseUrl}}/api/appointments"
+      }
+    },
+    {
+      "name": "14 - Expired token (401)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const CryptoJS = require('crypto-js');",
+            "const encode = value => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(JSON.stringify(value))).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+            "const now = Math.floor(Date.now() / 1000);",
+            "const header = encode({ alg: 'HS256', typ: 'JWT' });",
+            "const payload = encode({ sub: pm.collectionVariables.get('adminUserId'), role: 'ADMIN', iat: now - 120, exp: now - 60 });",
+            "const unsigned = `${header}.${payload}`;",
+            "const signature = CryptoJS.enc.Base64.stringify(CryptoJS.HmacSHA256(unsigned, pm.collectionVariables.get('jwtSecret'))).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+            "pm.collectionVariables.set('expiredToken', `${unsigned}.${signature}`);"
+          ]}
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('Expired token receives 401', () => pm.response.to.have.status(401));"
+          ]}
         }
       ],
       "request": {
         "method": "GET",
-        "header": [
-          { "key": "Authorization", "value": "Bearer {{expiredToken}}", "type": "text" }
-        ],
-        "url": "{{baseUrl}}/appointments"
+        "header": [{ "key": "Authorization", "value": "Bearer {{expiredToken}}" }],
+        "url": "{{baseUrl}}/api/appointments"
       },
-      "description": "Set the collection's jwtSecret value to the same JWT_SECRET used by the local API. The pre-request script signs an already-expired token for the seeded admin."
+      "description": "Set jwtSecret to the same JWT_SECRET used by the local API. This script creates an already-expired token."
     }
   ],
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
     { "key": "token", "value": "" },
     { "key": "adminToken", "value": "" },
-    { "key": "customerToken", "value": "" },
+    { "key": "clientToken", "value": "" },
+    { "key": "counselorToken", "value": "" },
     { "key": "adminUserId", "value": "" },
+    { "key": "slotId", "value": "" },
+    { "key": "appointmentId", "value": "" },
+    { "key": "slotStartsAt", "value": "" },
+    { "key": "slotEndsAt", "value": "" },
     { "key": "expiredToken", "value": "" },
     { "key": "jwtSecret", "value": "replace-with-the-same-value-as-JWT_SECRET" }
   ]

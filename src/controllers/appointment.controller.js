@@ -1,21 +1,40 @@
-// This controller runs only after both security checks have passed.
-export function getAppointments(req, res) {
-  res.json({
-    message: "Appointment data retrieved successfully.",
-    requestedBy: req.user.id,
-    appointments: [
-      {
-        id: "appointment-1001",
-        counselor: "Dr. Samira Khan",
-        scheduledFor: "2026-12-05T10:00:00.000Z",
-        status: "scheduled",
-      },
-      {
-        id: "appointment-1002",
-        counselor: "Dr. Rahim Ahmed",
-        scheduledFor: "2026-12-06T14:30:00.000Z",
-        status: "confirmed",
-      },
-    ],
-  });
+import {
+  publishSlot,
+  findAvailableSlots,
+  bookSlot,
+  findMyAppointments,
+  findAllAppointments,
+} from "../services/appointment.service.js";
+import {
+  createSlotSchema,
+  listSlotsQuerySchema,
+  bookAppointmentSchema,
+} from "../validation/appointment.validation.js";
+
+export async function createSlot(req, res) {
+  const input = createSlotSchema.parse(req.body);
+  const slot = await publishSlot(req.user.id, input);
+  res.status(201).json({ slot });
+}
+
+export async function getAvailableSlots(req, res) {
+  const input = listSlotsQuerySchema.parse(req.query);
+  const slots = await findAvailableSlots(input.counselorId);
+  res.json({ slots });
+}
+
+export async function bookAppointment(req, res) {
+  const input = bookAppointmentSchema.parse(req.body);
+  const appointment = await bookSlot(req.user.id, input.slotId);
+  res.status(201).json({ appointment });
+}
+
+export async function getMyAppointments(req, res) {
+  const appointments = await findMyAppointments(req.user);
+  res.json({ appointments });
+}
+
+export async function getAllAppointments(req, res) {
+  const appointments = await findAllAppointments();
+  res.json({ appointments });
 }

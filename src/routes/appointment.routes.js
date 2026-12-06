@@ -1,17 +1,34 @@
 import { Router } from "express";
-import { getAppointments } from "../controllers/appointment.controller.js";
+import {
+  bookAppointment,
+  getMyAppointments,
+  getAllAppointments,
+} from "../controllers/appointment.controller.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizeRoles } from "../middleware/authorize.js";
 
 export const appointmentRouter = Router();
 
-// Express runs these functions from top to bottom:
-// 1. authenticate checks the token.
-// 2. authorizeRoles checks the role.
-// 3. getAppointments sends the response.
+// A patient books one of the doctor's available slots.
+appointmentRouter.post(
+  "/",
+  authenticate,
+  authorizeRoles("CLIENT"),
+  bookAppointment
+);
+
+// Patients see their bookings; doctors see their patient schedule.
 appointmentRouter.get(
-  "/appointments",
+  "/mine",
+  authenticate,
+  authorizeRoles("CLIENT", "COUNSELOR"),
+  getMyAppointments
+);
+
+// The admin supervises all appointments but does not create them.
+appointmentRouter.get(
+  "/",
   authenticate,
   authorizeRoles("ADMIN"),
-  getAppointments
+  getAllAppointments
 );

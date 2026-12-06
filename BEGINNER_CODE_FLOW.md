@@ -92,24 +92,48 @@ Follow the code in this order:
 5. The controller returns the token. The Postman post-response script saves it
    as the collection variable `{{token}}`.
 
-## Example: admin-only appointment route
+## Example: appointment booking workflow
 
-Postman sends:
+A counselor first publishes a time:
 
 ```http
-GET /appointments
+POST /api/slots
 Authorization: Bearer {{token}}
+
+{
+  "startsAt": "2035-01-15T10:00:00.000Z",
+  "endsAt": "2035-01-15T10:30:00.000Z"
+}
+```
+
+Then a client selects the returned slot and books it:
+
+```http
+POST /api/appointments
+Authorization: Bearer {{token}}
+
+{
+  "slotId": "<the selected slot ID>"
+}
 ```
 
 Follow the code in this order:
 
-1. `src/routes/appointment.routes.js` lists the three functions that must run.
-2. `authenticate` in `src/middleware/authenticate.js` verifies the JWT. A
-   missing, invalid, or expired token stops here with `401 Unauthorized`.
-3. `authorizeRoles("ADMIN")` in `src/middleware/authorize.js` checks the role.
-   A signed-in customer stops here with `403 Forbidden`.
-4. `getAppointments` in `src/controllers/appointment.controller.js` runs only
-   for an admin and returns `200 OK`.
+1. `src/routes/slot.routes.js` allows a `COUNSELOR` to publish a slot.
+2. `src/routes/appointment.routes.js` allows only a `CLIENT` to book it.
+3. `authenticate` verifies the JWT before either private action.
+4. `authorizeRoles(...)` verifies the correct role.
+5. `src/controllers/appointment.controller.js` validates the request data.
+6. `src/services/appointment.service.js` applies rules such as future times,
+   no overlapping doctor slots, and no double booking.
+7. `src/repositories/appointment.repository.js` reads or writes the Prisma
+   database records.
+
+After booking:
+
+- The client reads their bookings from `GET /api/appointments/mine`.
+- The counselor reads their patient schedule from the same endpoint.
+- The admin supervises everything with `GET /api/appointments`.
 
 Remember:
 

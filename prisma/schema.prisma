@@ -15,7 +15,10 @@ model User {
   role         String   @default("CLIENT")
   createdAt    DateTime @default(now())
 
-  counselorProfile CounselorProfile?
+  counselorProfile       CounselorProfile?
+  availabilitySlots      AvailabilitySlot[] @relation("CounselorSlots")
+  clientAppointments     Appointment[]      @relation("ClientAppointments")
+  counselorAppointments  Appointment[]      @relation("CounselorAppointments")
 }
 
 model CounselorProfile {
@@ -26,4 +29,30 @@ model CounselorProfile {
   yearsOfExperience Int
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AvailabilitySlot {
+  id           String   @id @default(uuid())
+  counselorId  String
+  startsAt     DateTime
+  endsAt       DateTime
+  createdAt    DateTime @default(now())
+
+  counselor  User         @relation("CounselorSlots", fields: [counselorId], references: [id], onDelete: Cascade)
+  appointment Appointment?
+
+  @@unique([counselorId, startsAt])
+}
+
+model Appointment {
+  id           String   @id @default(uuid())
+  slotId       String   @unique
+  clientId     String
+  counselorId  String
+  status       String   @default("BOOKED")
+  createdAt    DateTime @default(now())
+
+  slot       AvailabilitySlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  client     User             @relation("ClientAppointments", fields: [clientId], references: [id], onDelete: Cascade)
+  counselor  User             @relation("CounselorAppointments", fields: [counselorId], references: [id], onDelete: Cascade)
 }
