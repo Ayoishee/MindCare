@@ -142,6 +142,32 @@ Remember:
 - `401` means the request is not successfully authenticated.
 - `403` means the user is authenticated but does not have permission.
 
+## Example: two login choices
+
+Local login follows the account route, controller, and service described above.
+Google login follows a redirect flow:
+
+```text
+browser
+  -> GET /api/oauth/google
+  -> Google sign-in and consent screen
+  -> GET /api/oauth/google/callback
+  -> verified Google identity
+  -> MindCare account and JWT
+```
+
+The important files are:
+
+- `src/routes/oauth.routes.js`: defines the start and callback URLs.
+- `src/controllers/oauth.controller.js`: manages the secure transaction cookie.
+- `src/services/google-oauth.service.js`: creates the Google URL, checks
+  `state` and PKCE, exchanges the code, and verifies the Google ID token.
+- `src/services/account.service.js`: links or creates the MindCare account and
+  issues the normal role-aware JWT.
+
+A new Google account becomes a `CLIENT`. Google credentials stay in `.env` and
+must never be saved in Git.
+
 ## How to study the project
 
 Learn one request at a time. Start with registration, then login, then

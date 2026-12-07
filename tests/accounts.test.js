@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 
 let app;
 let prisma;
+let loginWithGoogle;
 let testDirectory;
 
 const account = {
@@ -65,6 +66,7 @@ beforeAll(async () => {
   applyTestMigrations(databasePath);
   ({ app } = await import("../src/app.js"));
   ({ prisma } = await import("../src/config/database.js"));
+  ({ loginWithGoogle } = await import("../src/services/account.service.js"));
 }, 60000);
 
 beforeEach(async () => {
@@ -405,6 +407,96 @@ describe("Account API integration tests", () => {
       .get("/api/users/me")
       .auth(token, { type: "bearer" })
       .expect(401);
+  });
+});
+
+describe("Local and Google login integration tests", () => {
+  it("keeps local email and password login available", async () => {
+    const { token, user } = await registerAndLogin();
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+
+    expect(payload.sub).toBe(user.id);
+    expect(payload.role).toBe("CLIENT");
+  });
+
+  it("starts Google OAuth with state, PKCE, and an HttpOnly cookie", async () => {
+    process.env.GOOGLE_CLIENT_ID = "example-client-id.apps.googleusercontent.com";
+    process.env.GOOGLE_CLIENT_SECRET = "test-google-secret";
+    process.env.GOOGLE_REDIRECT_URI =
+      "http://localhost:3000/api/oauth/google/callback";
+
+    try {
+      const response = await request(app)
+        .get("/api/oauth/google")
+        .expect(302);
+
+      const location = new URL(response.headers.location);
+      expect(location.origin).toBe("https://accounts.google.com");
+      expect(location.searchParams.get("response_type")).toBe("code");
+      expect(location.searchParams.get("state")).toBeTruthy();
+      expect(location.searchParams.get("code_challenge")).toBeTruthy();
+      expect(location.searchParams.get("code_challenge_method")).toBe("S256");
+
+      const [cookie] = response.headers["set-cookie"];
+      expect(cookie).toContain("mindcare_google_oauth=");
+      expect(cookie).toContain("HttpOnly");
+      expect(cookie).toContain("SameSite=Lax");
+    } finally {
+      delete process.env.GOOGLE_CLIENT_ID;
+      delete process.env.GOOGLE_CLIENT_SECRET;
+      delete process.env.GOOGLE_REDIRECT_URI;
+    }
+  });
+
+  it("reports that Google login needs configuration", async () => {
+    await request(app)
+      .get("/api/oauth/google")
+      .expect(503, { message: "Google login is not configured." });
+  });
+
+  it("rejects an incomplete or cancelled Google callback", async () => {
+    await request(app)
+      .get("/api/oauth/google/callback")
+      .expect(401, { message: "Invalid Google login response." });
+
+    await request(app)
+      .get("/api/oauth/google/callback?error=access_denied")
+      .expect(401, { message: "Google login was cancelled." });
+  });
+
+  it("links a verified Google identity to an existing local email", async () => {
+    const local = await registerAndLogin();
+    const googleLogin = await loginWithGoogle({
+      googleId: "google-subject-123",
+      email: account.email,
+      name: account.name,
+    });
+
+    expect(googleLogin.user.id).toBe(local.user.id);
+    expect(googleLogin.user.role).toBe("CLIENT");
+
+    const stored = await prisma.user.findUnique({
+      where: { id: local.user.id },
+    });
+    expect(stored.googleId).toBe("google-subject-123");
+  });
+
+  it("creates a CLIENT account for a new verified Google identity", async () => {
+    const googleLogin = await loginWithGoogle({
+      googleId: "new-google-subject",
+      email: "google-client@mindcare.test",
+      name: "Google Client",
+    });
+
+    expect(googleLogin.user).toMatchObject({
+      email: "google-client@mindcare.test",
+      name: "Google Client",
+      role: "CLIENT",
+    });
+
+    const payload = jwt.verify(googleLogin.token, process.env.JWT_SECRET);
+    expect(payload.sub).toBe(googleLogin.user.id);
+    expect(payload.role).toBe("CLIENT");
   });
 });
 

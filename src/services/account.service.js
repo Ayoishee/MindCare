@@ -1,9 +1,13 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
 import { jwtSecret } from "../config/auth.js";
 import {
   createUser,
   findUserByEmail,
+  findUserByGoogleId,
+  linkUserToGoogle,
+  createGoogleUser,
   findPublicUserById,
   updateUser,
   deleteUser,
@@ -42,8 +46,12 @@ export async function loginAccount(input) {
     throw new HttpError(401, "Invalid email or password.");
   }
 
-  // Step 3: Sign a JWT containing the user's role. jsonwebtoken adds the
-  // issued-at time (iat) and expiry time (exp); subject becomes sub.
+  return createLoginResult(user);
+}
+
+function createLoginResult(user) {
+  // Sign a JWT containing the user's role. jsonwebtoken adds the issued-at
+  // time (iat) and expiry time (exp); subject becomes sub.
   const token = jwt.sign(
     { role: user.role },
     jwtSecret,
@@ -65,6 +73,37 @@ export async function loginAccount(input) {
       role: user.role,
     },
   };
+}
+
+export async function loginWithGoogle(googleProfile) {
+  let user = await findUserByGoogleId(googleProfile.googleId);
+
+  if (!user) {
+    const matchingEmail = await findUserByEmail(googleProfile.email);
+
+    if (matchingEmail?.googleId) {
+      throw new HttpError(409, "This email is linked to another Google account.");
+    }
+
+    if (matchingEmail) {
+      // A verified Google email may safely connect to the same local account.
+      user = await linkUserToGoogle(matchingEmail.id, googleProfile.googleId);
+    } else {
+      // Google users do not use this password. A random hash keeps the existing
+      // database structure compatible while making local password login fail.
+      const passwordHash = await bcrypt.hash(randomUUID(), 10);
+
+      user = await createGoogleUser({
+        name: googleProfile.name,
+        email: googleProfile.email,
+        passwordHash,
+        googleId: googleProfile.googleId,
+        role: "CLIENT",
+      });
+    }
+  }
+
+  return createLoginResult(user);
 }
 
 export function getAccount(id) {

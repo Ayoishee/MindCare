@@ -22,6 +22,27 @@ export function findUserByEmail(email) {
   });
 }
 
+export function findUserByGoogleId(googleId) {
+  return prisma.user.findUnique({
+    where: { googleId },
+  });
+}
+
+export function linkUserToGoogle(id, googleId) {
+  return prisma.user.update({
+    where: { id },
+    data: { googleId },
+    select: publicUserFields,
+  });
+}
+
+export function createGoogleUser(data) {
+  return prisma.user.create({
+    data,
+    select: publicUserFields,
+  });
+}
+
 export function findPublicUserById(id) {
   return prisma.user.findUnique({
     where: { id: id },

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "81e12b8b-eac8-49a6-8841-7d76738b67bb",
     "name": "MindCare Appointment JWT and RBAC Lab",
-    "description": "Run after `npm run seed:rbac`. Login scripts save each JWT in the token collection variable automatically.",
+    "description": "Run after `npm run seed:rbac`. Local login scripts save each JWT automatically. Google OAuth2 is an interactive browser flow documented in README.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [

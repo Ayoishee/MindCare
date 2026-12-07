@@ -36,6 +36,8 @@ Use JSON request bodies and add `Authorization: Bearer <token>` on protected rou
 | --- | --- | --- |
 | `POST /api/auth/register` | Public | Send `name`, `email`, `password` and optional `role` (`CLIENT` by default or `COUNSELOR`). Returns `201`. |
 | `POST /api/auth/login` | Public | Send `email` and `password`. Returns `200` and a token. |
+| `GET /api/oauth/google` | Public | Starts Google OAuth2/OpenID Connect login in the browser. |
+| `GET /api/oauth/google/callback` | Google callback | Verifies Google login and returns a MindCare JWT. |
 | `GET /api/users/me` | Signed-in user | Returns the user's account, `200`. |
 | `PATCH /api/users/me` | Signed-in user | Send `name`, `password`, or both. Returns `200`. |
 | `DELETE /api/users/me` | Signed-in user | Deletes the account and its profile, if present. Returns `204`. |
@@ -107,6 +109,8 @@ This command demonstrates both create → read → update → delete flows. Supe
 | Accounts | Register valid details | `201`; email normalized and password stored as a hash |
 | Accounts | Register an existing email or invalid input | `409` for a duplicate, `400` for invalid input |
 | Accounts | Log in with valid or incorrect credentials | `200` with a one-hour JWT, or `401` |
+| Accounts | Start Google OAuth with state and PKCE | `302` to Google's authorization page |
+| Accounts | Link or create a verified Google account | Existing role is preserved or new role is `CLIENT` |
 | Accounts | Access a protected route without a valid token | `401` |
 | Accounts | Read or change one's own account | `200`; name and password can be updated |
 | Accounts | Submit disallowed fields on update | `400`; role, email, and ownership stay intact |
@@ -159,6 +163,49 @@ In short, **authentication** proves who the user is; **authorization** decides
 what that authenticated user may do. A `401` means valid authentication is
 missing, while a `403` means authentication succeeded but permission was
 denied.
+
+### Local login and Google OAuth2
+
+MindCare supports two sign-in choices:
+
+1. **Local login:** `POST /api/auth/login` checks the password hash and returns
+   a MindCare Bearer JWT.
+2. **Google login:** `GET /api/oauth/google` starts Google's authorization-code
+   flow. MindCare uses PKCE, a signed `state` transaction in an HttpOnly cookie,
+   and Google's verified OpenID Connect ID token. A successful callback returns
+   the same type of MindCare Bearer JWT.
+
+The deprecated OAuth password grant is intentionally not used. Local passwords
+are handled only by MindCare's own first-party login endpoint.
+
+To configure Google login:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials),
+   create an OAuth client with application type **Web application**.
+2. Add this exact authorized redirect URI:
+
+   ```text
+   http://localhost:3000/api/oauth/google/callback
+   ```
+
+3. Copy `.env.example` to `.env` and enter the credentials:
+
+   ```env
+   GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
+   GOOGLE_CLIENT_SECRET="your-client-secret"
+   GOOGLE_REDIRECT_URI="http://localhost:3000/api/oauth/google/callback"
+   ```
+
+4. Restart MindCare and open
+   `http://localhost:3000/api/oauth/google` in a browser.
+5. After successful Google login, the callback response contains `token`. Send
+   it to protected APIs as `Authorization: Bearer <token>`.
+
+New Google users receive the `CLIENT` role. If the verified Google email
+matches an existing MindCare account, Google is linked to that account and its
+existing role is preserved. Never commit the real Google client secret. If the
+server port changes, update both `GOOGLE_REDIRECT_URI` and the authorized
+redirect URI in Google Cloud so they match exactly.
 
 ### Appointment workflow
 

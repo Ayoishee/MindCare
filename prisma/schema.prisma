@@ -12,6 +12,7 @@ model User {
   name         String
   email        String   @unique
   passwordHash String
+  googleId     String?  @unique
   role         String   @default("CLIENT")
   createdAt    DateTime @default(now())
 
