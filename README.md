@@ -209,6 +209,43 @@ existing role is preserved. Never commit the real Google client secret. If the
 server port changes, update both `GOOGLE_REDIRECT_URI` and the authorized
 redirect URI in Google Cloud so they match exactly.
 
+## OAuth 2.0 scope lab
+
+This project also contains a small, self-contained OAuth 2.0 assignment under
+`/api/oauth2`. It combines an authorization server and resource server in the
+same Express backend. Its users, authorization codes, access tokens, and posts
+are kept in memory, so restarting the server resets this lab data. It does not
+replace MindCare's real Prisma accounts, Google login, JWT/RBAC, or appointments.
+
+The lab demonstrates Authorization Code with PKCE (`S256`), exact redirect URI
+matching, `state`, one-time authorization codes, Bearer access tokens, and these
+permissions:
+
+- `posts:read` — read the signed-in lab user's posts.
+- `posts:create` — create a post owned by that user.
+- `posts:update` — update only a post owned by that user.
+
+The endpoints are:
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/oauth2/authorize` | Check the lab user's credentials and issue an authorization code. |
+| `POST` | `/api/oauth2/token` | Exchange the code and PKCE verifier for an access token. |
+| `GET` | `/api/oauth2/posts` | Requires `posts:read`. |
+| `POST` | `/api/oauth2/posts` | Requires `posts:create`. |
+| `PATCH` | `/api/oauth2/posts/:id` | Requires `posts:update` and ownership. |
+
+Import
+[`postman/MindCare-OAuth2-Scope-Lab.postman_collection.json`](./postman/MindCare-OAuth2-Scope-Lab.postman_collection.json),
+start the API with `npm run dev`, and run all eight requests in order. Postman
+automatically saves the authorization code and access token. Requests 1–5 show
+the successful flow; requests 6–8 prove that a read-only token receives `403`
+when it tries to update a post. A missing or invalid token receives `401`.
+
+The lab users are `alice` / `Alice123!` and `bob` / `Bob123!`. This handwritten
+server is intentionally small for learning; a production application should use
+a maintained OAuth/OIDC provider and library.
+
 ## Gmail password reset
 
 Password reset is separate from Google OAuth. It sends a six-digit code to the

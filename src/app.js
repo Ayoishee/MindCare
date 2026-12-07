@@ -5,6 +5,7 @@ import { counselorProfilesRouter } from "./routes/counselor-profile.routes.js";
 import { appointmentRouter } from "./routes/appointment.routes.js";
 import { slotRouter } from "./routes/slot.routes.js";
 import { oauthRouter } from "./routes/oauth.routes.js";
+import { oauth2LabRouter } from "./oauth2-lab/oauth2-lab.routes.js";
 import { notFound, errorHandler } from "./middleware/error-handler.js";
 
 export const app = express();
@@ -20,6 +21,7 @@ app.use("/api/counselor-profiles", counselorProfilesRouter);
 app.use("/api/slots", slotRouter);
 app.use("/api/appointments", appointmentRouter);
 app.use("/api/oauth", oauthRouter);
+app.use("/api/oauth2", oauth2LabRouter);
 
 app.use(notFound);
 // Express 5 forwards errors from async endpoints here.

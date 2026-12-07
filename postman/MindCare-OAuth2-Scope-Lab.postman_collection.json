@@ -1,0 +1,180 @@
+{
+  "info": {
+    "_postman_id": "0d55c537-05d3-4df2-a899-cf69b20a4674",
+    "name": "MindCare OAuth 2.0 Scope Lab",
+    "description": "A beginner-friendly Authorization Code + PKCE demo. Run the requests in order. The authorization code and access token are saved automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1 - Authorize Alice (all post scopes)",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Authorization returns 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.expect(body.state).to.eql(pm.collectionVariables.get('state'));",
+          "pm.collectionVariables.set('authorizationCode', body.code);"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"response_type\": \"code\",\n  \"client_id\": \"{{clientId}}\",\n  \"redirect_uri\": \"{{redirectUri}}\",\n  \"scope\": \"posts:read posts:create posts:update\",\n  \"state\": \"{{state}}\",\n  \"code_challenge\": \"{{codeChallenge}}\",\n  \"code_challenge_method\": \"S256\",\n  \"username\": \"alice\",\n  \"password\": \"Alice123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/oauth2/authorize"
+      }
+    },
+    {
+      "name": "2 - Exchange code for access token",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Token exchange returns 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.expect(body.token_type).to.eql('Bearer');",
+          "pm.collectionVariables.set('accessToken', body.access_token);"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "authorization_code" },
+            { "key": "code", "value": "{{authorizationCode}}" },
+            { "key": "client_id", "value": "{{clientId}}" },
+            { "key": "redirect_uri", "value": "{{redirectUri}}" },
+            { "key": "code_verifier", "value": "{{codeVerifier}}" }
+          ]
+        },
+        "url": "{{baseUrl}}/api/oauth2/token"
+      }
+    },
+    {
+      "name": "3 - Read Alice's posts",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Read scope allows access', () => pm.response.to.have.status(200));",
+          "pm.expect(pm.response.json().posts[0].userId).to.eql(1);"
+        ]}
+      }],
+      "request": {
+        "method": "GET",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/oauth2/posts"
+      }
+    },
+    {
+      "name": "4 - Create Alice's post",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Create scope allows access', () => pm.response.to.have.status(201));",
+          "pm.collectionVariables.set('postId', pm.response.json().post.id);"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"OAuth 2.0 lab post\",\n  \"body\": \"Created from Postman with posts:create.\"\n}" },
+        "url": "{{baseUrl}}/api/oauth2/posts"
+      }
+    },
+    {
+      "name": "5 - Update Alice's post",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Update scope allows access', () => pm.response.to.have.status(200));"
+        ]}
+      }],
+      "request": {
+        "method": "PATCH",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Updated OAuth 2.0 lab post\"\n}" },
+        "url": "{{baseUrl}}/api/oauth2/posts/{{postId}}"
+      }
+    },
+    {
+      "name": "6 - Authorize Alice (read-only)",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Read-only authorization returns 200', () => pm.response.to.have.status(200));",
+          "pm.collectionVariables.set('readOnlyCode', pm.response.json().code);"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"response_type\": \"code\",\n  \"client_id\": \"{{clientId}}\",\n  \"redirect_uri\": \"{{redirectUri}}\",\n  \"scope\": \"posts:read\",\n  \"state\": \"{{state}}\",\n  \"code_challenge\": \"{{codeChallenge}}\",\n  \"code_challenge_method\": \"S256\",\n  \"username\": \"alice\",\n  \"password\": \"Alice123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/oauth2/authorize"
+      }
+    },
+    {
+      "name": "7 - Exchange read-only code",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Read-only token exchange returns 200', () => pm.response.to.have.status(200));",
+          "pm.collectionVariables.set('readOnlyToken', pm.response.json().access_token);"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "authorization_code" },
+            { "key": "code", "value": "{{readOnlyCode}}" },
+            { "key": "client_id", "value": "{{clientId}}" },
+            { "key": "redirect_uri", "value": "{{redirectUri}}" },
+            { "key": "code_verifier", "value": "{{codeVerifier}}" }
+          ]
+        },
+        "url": "{{baseUrl}}/api/oauth2/token"
+      }
+    },
+    {
+      "name": "8 - Read-only token cannot update (403)",
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('Missing update scope returns 403', () => pm.response.to.have.status(403));",
+          "pm.expect(pm.response.json().message).to.include('posts:update');"
+        ]}
+      }],
+      "request": {
+        "method": "PATCH",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{readOnlyToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"This update must be denied\"\n}" },
+        "url": "{{baseUrl}}/api/oauth2/posts/1"
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "clientId", "value": "postman-client" },
+    { "key": "redirectUri", "value": "http://localhost:3000/oauth2/callback" },
+    { "key": "state", "value": "mindcare-postman-state" },
+    { "key": "codeVerifier", "value": "mindcare-oauth2-code-verifier-123456789012345678901234567890" },
+    { "key": "codeChallenge", "value": "ejT-JNrgPrAEDQgB7QfqRSbosyeaPsasOKlYtF7qvGc" },
+    { "key": "authorizationCode", "value": "" },
+    { "key": "accessToken", "value": "" },
+    { "key": "postId", "value": "" },
+    { "key": "readOnlyCode", "value": "" },
+    { "key": "readOnlyToken", "value": "" }
+  ]
+}
