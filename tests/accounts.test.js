@@ -62,6 +62,8 @@ beforeAll(async () => {
   process.env.DATABASE_URL = `file:${databasePath}`;
   process.env.JWT_SECRET =
     "test-only-mindcare-secret-at-least-32-characters";
+  process.env.NODE_ENV = "test";
+  process.env.PASSWORD_RESET_DEBUG_CODE = "true";
 
   applyTestMigrations(databasePath);
   ({ app } = await import("../src/app.js"));
@@ -497,6 +499,97 @@ describe("Local and Google login integration tests", () => {
     const payload = jwt.verify(googleLogin.token, process.env.JWT_SECRET);
     expect(payload.sub).toBe(googleLogin.user.id);
     expect(payload.role).toBe("CLIENT");
+  });
+});
+
+describe("Password reset integration tests", () => {
+  it("emails a code, resets the password, and rejects code reuse", async () => {
+    await registerAndLogin();
+
+    const forgot = await request(app)
+      .post("/api/auth/forgot-password")
+      .send({ email: account.email })
+      .expect(200);
+
+    expect(forgot.body.message).toContain("reset code has been sent");
+    expect(forgot.body.resetCode).toMatch(/^\d{6}$/);
+
+    const storedCode = await prisma.passwordResetCode.findFirst();
+    expect(storedCode.codeHash).not.toBe(forgot.body.resetCode);
+
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({
+        email: account.email,
+        code: forgot.body.resetCode,
+        newPassword: "ResetPassword123!",
+      })
+      .expect(200, { message: "Password reset successfully." });
+
+    await request(app)
+      .post("/api/auth/login")
+      .send({ email: account.email, password: account.password })
+      .expect(401);
+
+    await request(app)
+      .post("/api/auth/login")
+      .send({ email: account.email, password: "ResetPassword123!" })
+      .expect(200);
+
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({
+        email: account.email,
+        code: forgot.body.resetCode,
+        newPassword: "AnotherPassword123!",
+      })
+      .expect(400, { message: "Invalid or expired reset code." });
+  });
+
+  it("rejects an incorrect or expired reset code", async () => {
+    await registerAndLogin();
+
+    await request(app)
+      .post("/api/auth/forgot-password")
+      .send({ email: account.email })
+      .expect(200);
+
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({
+        email: account.email,
+        code: "000000",
+        newPassword: "ResetPassword123!",
+      })
+      .expect(400, { message: "Invalid or expired reset code." });
+
+    await prisma.passwordResetCode.updateMany({
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    const reset = await prisma.passwordResetCode.findFirst();
+    await request(app)
+      .post("/api/auth/reset-password")
+      .send({
+        email: account.email,
+        code: "123456",
+        newPassword: "ResetPassword123!",
+      })
+      .expect(400, { message: "Invalid or expired reset code." });
+
+    expect(reset).toBeTruthy();
+  });
+
+  it("does not reveal whether an email is registered", async () => {
+    const response = await request(app)
+      .post("/api/auth/forgot-password")
+      .send({ email: "unknown@example.com" })
+      .expect(200);
+
+    expect(response.body).toEqual({
+      message: "If an account exists for that email, a reset code has been sent.",
+    });
+    expect(await prisma.passwordResetCode.count()).toBe(0);
   });
 });
 

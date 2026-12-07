@@ -65,6 +65,13 @@ export function updateUser(id, data) {
   });
 }
 
+export function updateUserPassword(id, passwordHash) {
+  return prisma.user.update({
+    where: { id },
+    data: { passwordHash },
+  });
+}
+
 export function deleteUser(id) {
   return prisma.user.delete({
     where: { id: id },

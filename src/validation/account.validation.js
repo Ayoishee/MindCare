@@ -39,6 +39,16 @@ export const loginSchema = z.object({
   password: passwordField,
 }).strict();
 
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+}).strict();
+
+export const resetPasswordSchema = z.object({
+  email: emailField,
+  code: z.string().trim().regex(/^\d{6}$/, "Code must contain 6 digits."),
+  newPassword: passwordField,
+}).strict();
+
 export const updateSchema = z.object({
   name: nameField.optional(),
   password: passwordField.optional(),

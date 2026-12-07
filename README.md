@@ -36,6 +36,8 @@ Use JSON request bodies and add `Authorization: Bearer <token>` on protected rou
 | --- | --- | --- |
 | `POST /api/auth/register` | Public | Send `name`, `email`, `password` and optional `role` (`CLIENT` by default or `COUNSELOR`). Returns `201`. |
 | `POST /api/auth/login` | Public | Send `email` and `password`. Returns `200` and a token. |
+| `POST /api/auth/forgot-password` | Public | Send `email`. A six-digit reset code is emailed and expires after 10 minutes. |
+| `POST /api/auth/reset-password` | Public | Send `email`, `code`, and `newPassword`. Returns `200` after changing the password. |
 | `GET /api/oauth/google` | Public | Starts Google OAuth2/OpenID Connect login in the browser. |
 | `GET /api/oauth/google/callback` | Google callback | Verifies Google login and returns a MindCare JWT. |
 | `GET /api/users/me` | Signed-in user | Returns the user's account, `200`. |
@@ -206,6 +208,30 @@ matches an existing MindCare account, Google is linked to that account and its
 existing role is preserved. Never commit the real Google client secret. If the
 server port changes, update both `GOOGLE_REDIRECT_URI` and the authorized
 redirect URI in Google Cloud so they match exactly.
+
+## Gmail password reset
+
+Password reset is separate from Google OAuth. It sends a six-digit code to the
+email stored on the MindCare account. The code expires after 10 minutes, is
+stored as a hash, can be used only once, and is blocked after five wrong tries.
+
+Add these values to `.env` to send real Gmail messages:
+
+```env
+GMAIL_USER="your-address@gmail.com"
+GMAIL_APP_PASSWORD="your-16-character-google-app-password"
+MAIL_FROM="MindCare <your-address@gmail.com>"
+PASSWORD_RESET_DEBUG_CODE=false
+```
+
+Use a Google App Password, not your normal Gmail password. For a local-only
+demonstration without email, set `PASSWORD_RESET_DEBUG_CODE=true`; the first
+Postman response will then include and automatically save the temporary code.
+Never enable that debug option in production.
+
+Import `postman/MindCare-Password-Reset.postman_collection.json` and follow the
+requests in order. With Gmail enabled, copy the code from the email into the
+collection variable named `resetCode` before running request 2.
 
 ### Appointment workflow
 

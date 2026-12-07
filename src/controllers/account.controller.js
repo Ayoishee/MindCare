@@ -1,6 +1,8 @@
 import {
   registerAccount,
   loginAccount,
+  requestPasswordReset,
+  resetPasswordWithCode,
   getAccount,
   updateAccount,
   deleteAccount,
@@ -8,6 +10,8 @@ import {
 import {
   registrationSchema,
   loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   updateSchema,
 } from "../validation/account.validation.js";
 
@@ -26,6 +30,18 @@ export async function login(req, res) {
   const input = loginSchema.parse(req.body);
   const result = await loginAccount(input);
   res.json(result);
+}
+
+export async function forgotPassword(req, res) {
+  const input = forgotPasswordSchema.parse(req.body);
+  const result = await requestPasswordReset(input.email);
+  res.json(result);
+}
+
+export async function resetPassword(req, res) {
+  const input = resetPasswordSchema.parse(req.body);
+  await resetPasswordWithCode(input);
+  res.json({ message: "Password reset successfully." });
 }
 
 export async function getMe(req, res) {

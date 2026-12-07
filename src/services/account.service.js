@@ -1,6 +1,11 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { randomUUID } from "node:crypto";
+import {
+  createHmac,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import { jwtSecret } from "../config/auth.js";
 import {
   createUser,
@@ -10,8 +15,17 @@ import {
   createGoogleUser,
   findPublicUserById,
   updateUser,
+  updateUserPassword,
   deleteUser,
 } from "../repositories/user.repository.js";
+import {
+  createPasswordResetCode,
+  findLatestPasswordResetCode,
+  increasePasswordResetAttempts,
+  markPasswordResetCodeUsed,
+  removeUnusedPasswordResetCodes,
+} from "../repositories/password-reset.repository.js";
+import { sendPasswordResetEmail } from "./email.service.js";
 import { HttpError } from "../utils/http-error.js";
 
 export async function registerAccount(input) {
@@ -47,6 +61,80 @@ export async function loginAccount(input) {
   }
 
   return createLoginResult(user);
+}
+
+const passwordResetMessage =
+  "If an account exists for that email, a reset code has been sent.";
+
+function hashResetCode(code) {
+  return createHmac("sha256", jwtSecret).update(code).digest("hex");
+}
+
+export async function requestPasswordReset(email) {
+  const user = await findUserByEmail(email);
+
+  // Always return the same message so callers cannot discover registered emails.
+  if (!user) {
+    return { message: passwordResetMessage };
+  }
+
+  const code = randomInt(100000, 1000000).toString();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+  await removeUnusedPasswordResetCodes(user.id);
+  await createPasswordResetCode({
+    userId: user.id,
+    codeHash: hashResetCode(code),
+    expiresAt,
+  });
+
+  await sendPasswordResetEmail({
+    recipient: user.email,
+    name: user.name,
+    code,
+  });
+
+  const result = { message: passwordResetMessage };
+
+  // This makes local Postman testing possible without email. Never enable it
+  // in production; Gmail mode does not need it.
+  if (
+    process.env.NODE_ENV !== "production"
+    && process.env.PASSWORD_RESET_DEBUG_CODE === "true"
+  ) {
+    result.resetCode = code;
+  }
+
+  return result;
+}
+
+export async function resetPasswordWithCode(input) {
+  const user = await findUserByEmail(input.email);
+  const reset = user
+    ? await findLatestPasswordResetCode(user.id)
+    : null;
+
+  const invalid =
+    !reset
+    || reset.usedAt
+    || reset.expiresAt.getTime() <= Date.now()
+    || reset.attempts >= 5;
+
+  if (invalid) {
+    throw new HttpError(400, "Invalid or expired reset code.");
+  }
+
+  const expected = Buffer.from(reset.codeHash, "hex");
+  const received = Buffer.from(hashResetCode(input.code), "hex");
+
+  if (!timingSafeEqual(expected, received)) {
+    await increasePasswordResetAttempts(reset.id);
+    throw new HttpError(400, "Invalid or expired reset code.");
+  }
+
+  const passwordHash = await bcrypt.hash(input.newPassword, 10);
+  await updateUserPassword(user.id, passwordHash);
+  await markPasswordResetCodeUsed(reset.id);
 }
 
 function createLoginResult(user) {
